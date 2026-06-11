@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="https://github.githubassets.com/favicons/favicon.svg"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>wake screen</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link
+      href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css"
+      rel="stylesheet"
+      type="text/css"
+    />
+  </head>
+  <body class="w-dvw h-dvh flex items-center justify-center">
+    <input type="checkbox" class="toggle toggle-md" id="toggle" />
+
+    <script>
+      // create a reference for the wake lock
+      /** @type {WakeLockSentinel | null} */
+      let wakeLock = null;
+      /** @type {HTMLElement} */
+      const wakeLockOffButton = document.querySelector("#wakeLockOffButton");
+      /** @type {HTMLElement} */
+      const wakeLockOnButton = document.querySelector("#wakeLockOnButton");
+      /** @type {HTMLInputElement} */
+      const toggle = document.querySelector("#toggle");
+
+      function noop() {}
+      /** @param {ConstructorParameters<typeof Notification>} args */
+      async function showNotification(...args) {
+        if (Notification.permission === "default") {
+          await Notification.requestPermission();
+        }
+        if (Notification.permission !== "granted") return;
+        return new Notification(...args);
+      }
+
+      // create an async function to request a wake lock
+      async function requestWakeLock() {
+        try {
+          wakeLock = await navigator.wakeLock.request("screen");
+
+          // listen for our release event
+          wakeLock.addEventListener("release", () => {
+            // if wake lock is released alter the UI accordingly
+            toggle.checked = false;
+          });
+        } catch (err) {
+          console.error(err);
+          // if wake lock request fails - usually system related, such as battery
+          showNotification("Wake Lock Failed", { body: err.message }).catch(noop);
+        }
+      }
+
+      toggle.addEventListener("change", async () => {
+        console.debug("toggle change", toggle.checked);
+        try {
+          toggle.disabled = true;
+          if (toggle.checked) {
+            await requestWakeLock().catch(noop);
+          } else {
+            if (wakeLock !== null) {
+              await wakeLock.release();
+              wakeLock = null;
+            }
+          }
+        } catch (err) {
+          console.error(err);
+        } finally {
+          toggle.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
